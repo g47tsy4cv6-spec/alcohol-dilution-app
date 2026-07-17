@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="加水計算">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>アルコール加水計算</title>
+  <style>
+    :root{
+      --bg:#f3f4f6; --card:#fff; --text:#111827; --muted:#6b7280;
+      --accent:#111827; --line:#e5e7eb; --danger:#b91c1c;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:var(--bg); color:var(--text); min-height:100vh;
+    }
+    main{max-width:560px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+    h1{font-size:28px;margin:0 0 8px}
+    .lead{color:var(--muted);margin:0 0 20px;line-height:1.6}
+    .card{background:var(--card);border-radius:22px;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.06)}
+    label{display:block;font-weight:700;margin:16px 0 7px}
+    label:first-child{margin-top:0}
+    .field{display:flex;align-items:center;border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+    input{
+      width:100%;border:0;outline:0;padding:15px;font-size:20px;background:transparent;color:var(--text)
+    }
+    .unit{padding:0 14px;color:var(--muted);font-weight:700}
+    button{
+      width:100%;margin-top:20px;border:0;border-radius:15px;padding:16px;
+      font-size:18px;font-weight:800;background:var(--accent);color:#fff
+    }
+    button:active{transform:scale(.99)}
+    .result{display:none;margin-top:18px;border-radius:18px;background:#eef2ff;padding:18px}
+    .result.show{display:block}
+    .result .big{font-size:36px;font-weight:900;margin:4px 0}
+    .row{display:flex;justify-content:space-between;gap:12px;padding-top:12px;margin-top:12px;border-top:1px solid rgba(17,24,39,.12)}
+    .error{display:none;color:var(--danger);font-weight:700;margin-top:12px}
+    .note{font-size:13px;color:var(--muted);line-height:1.6;margin-top:16px}
+  </style>
+</head>
+<body>
+<main>
+  <h1>アルコール加水計算</h1>
+  <p class="lead">原液の容量と度数、目標度数から必要な加水量を計算します。</p>
+
+  <section class="card">
+    <label for="volume">原液の容量</label>
+    <div class="field"><input id="volume" type="number" inputmode="decimal" min="0" step="any" placeholder="例：1000"><span class="unit">mL</span></div>
+
+    <label for="startAbv">原液のアルコール度数</label>
+    <div class="field"><input id="startAbv" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="例：45"><span class="unit">%</span></div>
+
+    <label for="targetAbv">目標アルコール度数</label>
+    <div class="field"><input id="targetAbv" type="number" inputmode="decimal" min="0" max="100" step="any" placeholder="例：40"><span class="unit">%</span></div>
+
+    <button id="calc">計算する</button>
+    <div id="error" class="error"></div>
+
+    <div id="result" class="result" aria-live="polite">
+      <div>必要な加水量</div>
+      <div class="big"><span id="water">0</span> mL</div>
+      <div class="row"><span>加水後の総容量</span><strong><span id="finalVolume">0</span> mL</strong></div>
+    </div>
+
+    <p class="note">計算式：原液容量 ×（原液度数 ÷ 目標度数 − 1）。体積収縮や温度補正は含まない目安値です。</p>
+  </section>
+</main>
+<script>
+  const volume = document.getElementById('volume');
+  const startAbv = document.getElementById('startAbv');
+  const targetAbv = document.getElementById('targetAbv');
+  const result = document.getElementById('result');
+  const error = document.getElementById('error');
+
+  function fmt(n){
+    return new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format(n);
+  }
+
+  function calculate(){
+    const v = Number(volume.value);
+    const s = Number(startAbv.value);
+    const t = Number(targetAbv.value);
+
+    error.style.display = 'none';
+    result.classList.remove('show');
+
+    if (![v,s,t].every(Number.isFinite) || v <= 0 || s <= 0 || t <= 0){
+      error.textContent = '3つの項目に0より大きい数値を入力してください。';
+      error.style.display = 'block';
+      return;
+    }
+    if (s > 100 || t > 100){
+      error.textContent = 'アルコール度数は100%以下で入力してください。';
+      error.style.display = 'block';
+      return;
+    }
+    if (t >= s){
+      error.textContent = '目標度数は原液の度数より低くしてください。';
+      error.style.display = 'block';
+      return;
+    }
+
+    const finalV = v * s / t;
+    const water = finalV - v;
+    document.getElementById('water').textContent = fmt(water);
+    document.getElementById('finalVolume').textContent = fmt(finalV);
+    result.classList.add('show');
+  }
+
+  document.getElementById('calc').addEventListener('click', calculate);
+  [volume,startAbv,targetAbv].forEach(el => el.addEventListener('keydown', e => {
+    if (e.key === 'Enter') calculate();
+  }));
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+  }
+</script>
+</body>
+</html>
